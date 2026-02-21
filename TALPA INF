@@ -1,0 +1,132 @@
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local LP = game.Players.LocalPlayer
+local S = Instance.new("ScreenGui", game:GetService("CoreGui"))
+
+local TargetJump = 50 -- Default
+local InfJumpEnabled = true
+
+-- DRAGGABLE LOGIC
+local function MakeDraggable(obj)
+    local drag, start, pos
+    obj.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            drag, start, pos = true, i.Position, obj.Position
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            local d = i.Position - start
+            obj.Position = UDim2.new(pos.X.Scale, pos.X.Offset + d.X, pos.Y.Scale, pos.Y.Offset + d.Y)
+        end
+    end)
+    obj.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end end)
+end
+
+-- MAIN FRAME
+local Main = Instance.new("Frame", S)
+Main.Size = UDim2.new(0, 300, 0, 180)
+Main.Position = UDim2.new(0.5, -150, 0.5, -90)
+Main.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+Main.BorderSizePixel = 0
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
+MakeDraggable(Main)
+
+-- RAINBOW BORDER
+local Border = Instance.new("Frame", Main)
+Border.Size = UDim2.new(1, 4, 1, 4)
+Border.Position = UDim2.new(0, -2, 0, -2)
+Border.ZIndex = 0
+Border.BackgroundColor3 = Color3.new(1,1,1)
+Instance.new("UICorner", Border).CornerRadius = UDim.new(0, 13)
+local BGrad = Instance.new("UIGradient", Border)
+BGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
+    ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255, 255, 0)),
+    ColorSequenceKeypoint.new(0.4, Color3.fromRGB(0, 255, 0)),
+    ColorSequenceKeypoint.new(0.6, Color3.fromRGB(0, 255, 255)),
+    ColorSequenceKeypoint.new(0.8, Color3.fromRGB(0, 0, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 255))
+})
+task.spawn(function() while task.wait() do BGrad.Rotation = BGrad.Rotation + 2 end end)
+
+-- TITLE
+local Title = Instance.new("TextLabel", Main)
+Title.Size = UDim2.new(1, 0, 0, 45)
+Title.Text = "TALPA JUMP"
+Title.Font = Enum.Font.GothamBold
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.TextSize = 22
+Title.BackgroundTransparency = 1
+
+-- JUMP POWER ENFORCER (Prevents item weight slowing you down)
+RunService.Stepped:Connect(function()
+    if LP.Character and LP.Character:FindFirstChild("Humanoid") then
+        LP.Character.Humanoid.JumpPower = TargetJump
+        LP.Character.Humanoid.UseJumpPower = true
+    end
+end)
+
+-- INFINITE JUMP LOGIC
+UIS.JumpRequest:Connect(function()
+    if InfJumpEnabled and LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") then
+        LP.Character:FindFirstChildOfClass("Humanoid"):ChangeState("Jumping")
+    end
+end)
+
+-- SLIDER UI
+local JLabel = Instance.new("TextLabel", Main)
+JLabel.Size = UDim2.new(1, 0, 0, 20)
+JLabel.Position = UDim2.new(0, 0, 0, 65)
+JLabel.Text = "JUMP POWER: 50"
+JLabel.TextColor3 = Color3.new(1, 1, 1)
+JLabel.Font = Enum.Font.GothamBold
+JLabel.BackgroundTransparency = 1
+
+local JBG = Instance.new("Frame", Main)
+JBG.Size = UDim2.new(0, 240, 0, 10)
+JBG.Position = UDim2.new(0.5, -120, 0, 95)
+JBG.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+Instance.new("UICorner", JBG)
+
+local JFill = Instance.new("Frame", JBG)
+JFill.Size = UDim2.new(0, 0, 1, 0)
+JFill.BackgroundColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", JFill)
+local FGrad = BGrad:Clone(); FGrad.Parent = JFill
+
+-- SLIDER LOGIC
+local dragging = false
+local function UpdateSlider(input)
+    local pos = math.clamp((input.Position.X - JBG.AbsolutePosition.X) / JBG.AbsoluteSize.X, 0, 1)
+    JFill.Size = UDim2.new(pos, 0, 1, 0)
+    TargetJump = math.floor(50 + (pos * 450)) -- Max 500
+    JLabel.Text = "JUMP POWER: " .. TargetJump
+end
+
+JBG.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = true UpdateSlider(i) end end)
+UIS.InputChanged:Connect(function(i) if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then UpdateSlider(i) end end)
+UIS.InputEnded:Connect(function() dragging = false end)
+
+-- CLOSE BUTTON
+local Close = Instance.new("TextButton", Main)
+Close.Size = UDim2.new(0, 240, 0, 35)
+Close.Position = UDim2.new(0.5, -120, 0, 130)
+Close.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+Close.Text = "MINIMIZE"
+Close.TextColor3 = Color3.new(1, 1, 1)
+Close.Font = Enum.Font.GothamBold
+Instance.new("UICorner", Close)
+Close.MouseButton1Click:Connect(function() Main.Visible = false end)
+
+-- OPEN BUTTON
+local Open = Instance.new("TextButton", S)
+Open.Size = UDim2.new(0, 80, 0, 40)
+Open.Position = UDim2.new(0, 10, 0.4, 0)
+Open.Text = "JUMP"
+Open.TextColor3 = Color3.new(1, 1, 1)
+Open.Font = Enum.Font.GothamBold
+Instance.new("UICorner", Open)
+local OGrad = BGrad:Clone(); OGrad.Parent = Open
+MakeDraggable(Open)
+Open.MouseButton1Click:Connect(function() Main.Visible = not Main.Visible end)
